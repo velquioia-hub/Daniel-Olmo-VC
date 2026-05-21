@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VELQUIO — Tarjeta Digital</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Montserrat:wght@200;300;400;500&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --cyan:        #00d4ff;
+  --cyan-dim:    #0099cc;
+  --cyan-faint:  rgba(0,212,255,0.12);
+  --violet:      #7b2fff;
+  --violet-dim:  #5a1fcc;
+  --violet-faint:rgba(123,47,255,0.15);
+  --bg:          #080808;
+  --card:        #0b0b0b;
+  --card2:       #0d0d0d;
+  --white:       #f0f4f8;
+  --gray:        #6a7a8a;
+}
+
+html, body {
+  width:100%; min-height:100vh;
+  background: var(--bg);
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  font-family:'Montserrat', sans-serif;
+  gap: 0;
+  overflow-x: hidden;
+}
+
+/* ── Page glow ── */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse 55% 40% at 30% 40%, rgba(0,212,255,0.05) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 35% at 70% 60%, rgba(123,47,255,0.06) 0%, transparent 60%);
+  pointer-events:none; z-index:0;
+}
+
+/* ══════════════════════════════════════
+   SCENE
+══════════════════════════════════════ */
+.scene {
+  position:relative; z-index:1;
+  width:100%; max-width:500px;
+  padding: 40px 20px 32px;
+  display:flex; flex-direction:column;
+  align-items:center; gap:0;
+  perspective: 1000px;
+}
+
+/* ══════════════════════════════════════
+   CARD FLIP WRAPPER
+══════════════════════════════════════ */
+.card-flipper {
+  width:100%;
+  aspect-ratio: 1.75 / 1;
+  position:relative;
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.16,1,0.3,1);
+  cursor:pointer;
+}
+
+/* flip handled via inline style only */
+
+.card-face {
+  position:absolute; inset:0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius:12px;
+  overflow:hidden;
+}
+
+/* ── FRONT ── */
+.card-front {
+  background: linear-gradient(150deg, #111111 0%, #0b0b0b 50%, #0e0e0e 100%);
+  box-shadow:
+    0 0 0 1px rgba(0,212,255,0.2),
+    inset 0 1px 0 rgba(0,212,255,0.15),
+    inset 0 -1px 0 rgba(0,0,0,0.9),
+    inset 1px 0 0 rgba(0,212,255,0.07),
+    4px 4px 0 #040404,
+    8px 8px 0 #020202,
+    12px 12px 0 #010101,
+    0 30px 80px rgba(0,0,0,0.9),
+    0 0 60px rgba(0,212,255,0.04);
+}
+
+/* ── BACK ── */
+.card-back {
+  background: linear-gradient(150deg, #0f0f0f 0%, #0a0a0a 50%, #0d0d0d 100%);
+  transform: rotateY(180deg);
+  box-shadow:
+    0 0 0 1px rgba(123,47,255,0.2),
+    inset 0 1px 0 rgba(123,47,255,0.12),
+    inset 0 -1px 0 rgba(0,0,0,0.9),
+    4px 4px 0 #030303,
+    8px 8px 0 #020202,
+    12px 12px 0 #010101,
+    0 30px 80px rgba(0,0,0,0.9),
+    0 0 60px rgba(123,47,255,0.05);
+}
+
+/* ── Grain texture on both faces ── */
+.card-face::before {
+  content:'';
+  position:absolute; inset:0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.80' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='250' height='250' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay; opacity:0.7;
+  pointer-events:none; z-index:1;
+}
+
+/* ══════════════════════════════════════
+   DIAGONAL ACCENT LINE  (front + back)
+══════════════════════════════════════ */
+.diag-line {
+  position:absolute;
+  top:0; bottom:0;
+  right: 28%;
+  width:1.5px;
+  transform: skewX(-14deg) translateX(0);
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0,212,255,0.0) 10%,
+    var(--cyan) 35%,
+    var(--violet) 70%,
+    rgba(123,47,255,0.0) 95%,
+    transparent 100%
+  );
+  z-index:2;
+  filter: blur(0.4px);
+  box-shadow: 0 0 8px rgba(0,212,255,0.3), 0 0 16px rgba(123,47,255,0.2);
+}
+
+/* ══════════════════════════════════════
+   NEURAL NETWORK PATTERN (SVG canvas)
+══════════════════════════════════════ */
+.neural-canvas {
+  position:absolute;
+  top:0; right:0;
+  width:45%; height:100%;
+  z-index:2;
+  opacity:0.55;
+}
+
+/* ══════════════════════════════════════
+   FRONT CONTENT
+══════════════════════════════════════ */
+.front-content {
+  position:absolute; inset:0;
+  padding: 7% 7% 7% 7%;
+  display:flex; align-items:center;
+  z-index:3;
+  gap: 5%;
+}
+
+/* Hex Logo */
+.hex-logo {
+  flex-shrink:0;
+  width: clamp(42px, 11vw, 64px);
+  height: clamp(42px, 11vw, 64px);
+}
+
+.hex-logo svg { width:100%; height:100%; }
+
+/* Brand text */
+.brand-block { display:flex; flex-direction:column; gap:6px; }
+
+.brand-name {
+  font-family:'Syncopate', sans-serif;
+  font-weight:700;
+  font-size: clamp(14px, 4.2vw, 26px);
+  letter-spacing: 0.28em;
+  color: var(--white);
+  line-height:1;
+  text-shadow:
+    0 0 20px rgba(0,212,255,0.3),
+    0 0 40px rgba(0,212,255,0.1);
+}
+
+.brand-sub {
+  font-family:'Syncopate', sans-serif;
+  font-weight:400;
+  font-size: clamp(5.5px, 1.4vw, 8.5px);
+  letter-spacing: 0.38em;
+  color: var(--cyan);
+  text-transform:uppercase;
+  text-shadow: 0 0 12px rgba(0,212,255,0.6);
+}
+
+/* ══════════════════════════════════════
+   BACK CONTENT
+══════════════════════════════════════ */
+.back-content {
+  position:absolute; inset:0;
+  padding: 6% 7%;
+  display:flex; align-items:center;
+  z-index:3;
+  gap: 5%;
+}
+
+/* Small hex on back */
+.hex-small {
+  flex-shrink:0;
+  width: clamp(34px, 8vw, 48px);
+  height: clamp(34px, 8vw, 48px);
+  opacity:0.7;
+}
+.hex-small svg { width:100%; height:100%; }
+
+/* Vertical separator */
+.v-sep {
+  width:1px; align-self:stretch; margin: 8% 0;
+  background: linear-gradient(180deg, transparent, var(--violet-dim), transparent);
+  flex-shrink:0;
+}
+
+/* Person info */
+.person-block { flex:1; display:flex; flex-direction:column; gap:0; }
+
+.person-name {
+  font-family:'Syncopate', sans-serif;
+  font-weight:700;
+  font-size: clamp(11px, 3vw, 18px);
+  letter-spacing:0.15em;
+  color: var(--white);
+  line-height:1.2;
+  text-shadow: 0 0 15px rgba(255,255,255,0.1);
+}
+
+.person-role {
+  font-family:'Syncopate', sans-serif;
+  font-weight:400;
+  font-size: clamp(5px, 1.2vw, 7.5px);
+  letter-spacing:0.32em;
+  color: var(--cyan);
+  text-transform:uppercase;
+  margin-top:5px;
+  margin-bottom: clamp(8px, 2.5vw, 16px);
+  text-shadow: 0 0 10px rgba(0,212,255,0.5);
+}
+
+.contacts { display:flex; flex-direction:column; gap: clamp(3px,1vw,6px); }
+
+.c-row {
+  display:flex; align-items:center; gap:7px;
+  font-family:'Montserrat', sans-serif;
+  font-weight:300;
+  font-size: clamp(6px, 1.4vw, 9px);
+  letter-spacing:0.06em;
+  color: rgba(200,215,230,0.7);
+}
+
+.c-row svg { flex-shrink:0; opacity:0.8; }
+
+/* ══════════════════════════════════════
+   ENTRY — handled entirely by JS
+══════════════════════════════════════ */
+.card-flipper { opacity: 0; }
+
+/* Scan line */
+.scan-line {
+  position:absolute; left:0; right:0; height:2px; z-index:10;
+  background: linear-gradient(90deg, transparent, rgba(0,212,255,0.5) 50%, transparent);
+  animation: scan 5s ease-in-out infinite;
+  filter:blur(0.5px);
+  pointer-events:none;
+}
+@keyframes scan {
+  0%   { top:0%;   opacity:0; }
+  5%   { opacity:1; }
+  95%  { opacity:0.6; }
+  100% { top:100%; opacity:0; }
+}
+
+/* Corner brackets */
+.corner { position:absolute; width:14px; height:14px; z-index:5; }
+.corner-tl { top:8px;  left:8px;  border-top:1px solid rgba(0,212,255,0.4); border-left:1px solid rgba(0,212,255,0.4); }
+.corner-tr { top:8px;  right:8px; border-top:1px solid rgba(0,212,255,0.4); border-right:1px solid rgba(0,212,255,0.4); }
+.corner-bl { bottom:8px;left:8px; border-bottom:1px solid rgba(0,212,255,0.25); border-left:1px solid rgba(0,212,255,0.25); }
+.corner-br { bottom:8px;right:8px;border-bottom:1px solid rgba(0,212,255,0.25); border-right:1px solid rgba(0,212,255,0.25); }
+
+/* ── Dot pulse on hex logo ── */
+@keyframes dotPulse {
+  0%,100%{ r:3; opacity:0.8; }
+  50%    { r:4.5; opacity:1; }
+}
+.pulse-dot { animation: dotPulse 2.5s ease-in-out infinite; }
+
+/* ── Neural dot flicker ── */
+@keyframes flicker {
+  0%,100%{ opacity:0.5; }
+  50%    { opacity:1; }
+}
+
+/* ══════════════════════════════════════
+   BOTTOM UI
+══════════════════════════════════════ */
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(10px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.ui-hint {
+  font-family:'Montserrat', sans-serif;
+  font-weight:200; font-size:9px;
+  letter-spacing:0.45em; text-transform:uppercase; text-align:center;
+  color: rgba(0,212,255,0.25);
+  margin-top:20px;
+  animation: fadeUp 1s 1.4s both;
+}
+
+.btn-row {
+  display:flex; gap:10px; margin-top:16px;
+  animation: fadeUp 1s 1.7s both;
+}
+
+.btn {
+  font-family:'Montserrat', sans-serif;
+  font-weight:300; font-size:9px;
+  letter-spacing:0.35em; text-transform:uppercase;
+  color: var(--cyan);
+  background:transparent;
+  border:1px solid rgba(0,212,255,0.25);
+  padding:10px 22px; border-radius:2px;
+  cursor:pointer;
+  transition:all 0.3s ease;
+}
+.btn:hover, .btn:active {
+  background: rgba(0,212,255,0.07);
+  border-color: rgba(0,212,255,0.5);
+  box-shadow: 0 0 14px rgba(0,212,255,0.15);
+}
+.btn.flip-btn {
+  color: var(--violet);
+  border-color: rgba(123,47,255,0.3);
+}
+.btn.flip-btn:hover {
+  background: rgba(123,47,255,0.07);
+  border-color: rgba(123,47,255,0.55);
+  box-shadow: 0 0 14px rgba(123,47,255,0.18);
+}
+</style>
+</head>
+<body>
+
+<div class="scene">
+
+  <!-- ═══════════════════ CARD ═══════════════════ -->
+  <div class="card-flipper" id="flipper">
+
+    <!-- ─── FRONT FACE ─── -->
+    <div class="card-face card-front">
+      <div class="scan-line"></div>
+
+      <!-- Diagonal accent line -->
+      <div class="diag-line"></div>
+
+      <!-- Neural network SVG (right side) -->
+      <svg class="neural-canvas" viewBox="0 0 220 126" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Connection lines -->
+        <line x1="60"  y1="20"  x2="110" y2="50"  stroke="rgba(0,212,255,0.25)"  stroke-width="0.7"/>
+        <line x1="110" y1="50"  x2="160" y2="30"  stroke="rgba(0,212,255,0.2)"   stroke-width="0.7"/>
+        <line x1="160" y1="30"  x2="200" y2="60"  stroke="rgba(0,212,255,0.18)"  stroke-width="0.7"/>
+        <line x1="110" y1="50"  x2="140" y2="85"  stroke="rgba(0,212,255,0.2)"   stroke-width="0.7"/>
+        <line x1="140" y1="85"  x2="180" y2="70"  stroke="rgba(123,47,255,0.3)"  stroke-width="0.7"/>
+        <line x1="180" y1="70"  x2="210" y2="95"  stroke="rgba(123,47,255,0.2)"  stroke-width="0.7"/>
+        <line x1="140" y1="85"  x2="155" y2="115" stroke="rgba(123,47,255,0.25)" stroke-width="0.7"/>
+        <line x1="80"  y1="75"  x2="110" y2="50"  stroke="rgba(0,212,255,0.18)"  stroke-width="0.7"/>
+        <line x1="80"  y1="75"  x2="140" y2="85"  stroke="rgba(0,212,255,0.15)"  stroke-width="0.7"/>
+        <line x1="100" y1="105" x2="140" y2="85"  stroke="rgba(123,47,255,0.2)"  stroke-width="0.7"/>
+        <line x1="170" y1="110" x2="155" y2="115" stroke="rgba(123,47,255,0.2)"  stroke-width="0.7"/>
+        <line x1="200" y1="60"  x2="180" y2="70"  stroke="rgba(0,212,255,0.15)"  stroke-width="0.7"/>
+        <line x1="50"  y1="50"  x2="80"  y2="75"  stroke="rgba(0,212,255,0.15)"  stroke-width="0.7"/>
+        <line x1="190" y1="20"  x2="160" y2="30"  stroke="rgba(0,212,255,0.12)"  stroke-width="0.7"/>
+        <!-- Cyan dots -->
+        <circle cx="60"  cy="20"  r="2.5" fill="rgba(0,212,255,0.75)"/>
+        <circle cx="110" cy="50"  r="2"   fill="rgba(0,212,255,0.65)"/>
+        <circle cx="160" cy="30"  r="2.2" fill="rgba(0,212,255,0.6)"/>
+        <circle cx="200" cy="60"  r="1.8" fill="rgba(0,212,255,0.5)"/>
+        <circle cx="80"  cy="75"  r="2"   fill="rgba(0,212,255,0.55)"/>
+        <circle cx="50"  cy="50"  r="1.5" fill="rgba(0,212,255,0.4)"/>
+        <circle cx="190" cy="20"  r="1.8" fill="rgba(0,212,255,0.45)"/>
+        <!-- Violet/purple dots -->
+        <circle cx="140" cy="85"  r="2.8" fill="rgba(123,47,255,0.85)"/>
+        <circle cx="180" cy="70"  r="2"   fill="rgba(123,47,255,0.65)"/>
+        <circle cx="210" cy="95"  r="1.8" fill="rgba(123,47,255,0.5)"/>
+        <circle cx="155" cy="115" r="2.2" fill="rgba(123,47,255,0.6)"/>
+        <circle cx="100" cy="105" r="1.8" fill="rgba(123,47,255,0.45)"/>
+        <circle cx="170" cy="110" r="1.5" fill="rgba(123,47,255,0.4)"/>
+      </svg>
+
+      <!-- Corner brackets -->
+      <div class="corner corner-tl"></div>
+      <div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div>
+      <div class="corner corner-br"></div>
+
+      <!-- Main content -->
+      <div class="front-content">
+        <!-- Hex Logo -->
+        <div class="hex-logo">
+          <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Outer hexagon -->
+            <polygon points="40,4 70,21 70,59 40,76 10,59 10,21"
+              stroke="url(#hexGrad)" stroke-width="1.5" fill="none"/>
+            <!-- Inner connections (neural network style) -->
+            <line x1="40" y1="4"  x2="40" y2="28" stroke="rgba(0,212,255,0.5)" stroke-width="1"/>
+            <line x1="40" y1="52" x2="40" y2="76" stroke="rgba(0,212,255,0.5)" stroke-width="1"/>
+            <line x1="70" y1="21" x2="52" y2="32" stroke="rgba(0,212,255,0.4)" stroke-width="1"/>
+            <line x1="10" y1="21" x2="28" y2="32" stroke="rgba(0,212,255,0.4)" stroke-width="1"/>
+            <line x1="70" y1="59" x2="52" y2="48" stroke="rgba(0,212,255,0.4)" stroke-width="1"/>
+            <line x1="10" y1="59" x2="28" y2="48" stroke="rgba(0,212,255,0.4)" stroke-width="1"/>
+            <!-- Inner ring -->
+            <circle cx="40" cy="40" r="14" stroke="rgba(0,212,255,0.35)" stroke-width="1" fill="none"/>
+            <!-- Node dots on hex vertices -->
+            <circle cx="40" cy="4"  r="2.5" fill="rgba(0,212,255,0.8)"/>
+            <circle cx="70" cy="21" r="2.5" fill="rgba(0,212,255,0.7)"/>
+            <circle cx="70" cy="59" r="2.5" fill="rgba(0,212,255,0.7)"/>
+            <circle cx="40" cy="76" r="2.5" fill="rgba(0,212,255,0.8)"/>
+            <circle cx="10" cy="59" r="2.5" fill="rgba(0,212,255,0.7)"/>
+            <circle cx="10" cy="21" r="2.5" fill="rgba(0,212,255,0.7)"/>
+            <!-- Inner connection nodes -->
+            <circle cx="40" cy="28" r="2" fill="rgba(0,212,255,0.5)"/>
+            <circle cx="52" cy="32" r="2" fill="rgba(0,212,255,0.45)"/>
+            <circle cx="52" cy="48" r="2" fill="rgba(0,212,255,0.45)"/>
+            <circle cx="40" cy="52" r="2" fill="rgba(0,212,255,0.5)"/>
+            <circle cx="28" cy="48" r="2" fill="rgba(0,212,255,0.45)"/>
+            <circle cx="28" cy="32" r="2" fill="rgba(0,212,255,0.45)"/>
+            <!-- Center pulse dot (violet) -->
+            <circle cx="40" cy="40" r="5" fill="rgba(123,47,255,0.9)" class="pulse-dot"/>
+            <circle cx="40" cy="40" r="9" stroke="rgba(123,47,255,0.3)" stroke-width="0.8" fill="none">
+              <animate attributeName="r" from="7" to="13" dur="2.5s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" from="0.35" to="0" dur="2.5s" repeatCount="indefinite"/>
+            </circle>
+            <defs>
+              <linearGradient id="hexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%"   stop-color="#00d4ff"/>
+                <stop offset="100%" stop-color="#7b2fff"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <!-- Brand text -->
+        <div class="brand-block">
+          <div class="brand-name">VELQUIO</div>
+          <div class="brand-sub">AI &nbsp;Automation</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── BACK FACE ─── -->
+    <div class="card-face card-back">
+      <div class="scan-line" style="animation-delay:2.5s;background:linear-gradient(90deg,transparent,rgba(123,47,255,0.45) 50%,transparent)"></div>
+
+      <!-- Diagonal accent line (violet version) -->
+      <div class="diag-line" style="background:linear-gradient(180deg,transparent 0%,rgba(0,212,255,0.0) 10%,rgba(0,212,255,0.6) 30%,rgba(123,47,255,0.9) 65%,rgba(123,47,255,0.0) 90%,transparent 100%); right:26%;"></div>
+
+      <!-- Neural dots (back - mirrored feel) -->
+      <svg class="neural-canvas" viewBox="0 0 220 126" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="70"  y1="15"  x2="120" y2="45"  stroke="rgba(123,47,255,0.22)" stroke-width="0.7"/>
+        <line x1="120" y1="45"  x2="165" y2="25"  stroke="rgba(123,47,255,0.18)" stroke-width="0.7"/>
+        <line x1="165" y1="25"  x2="210" y2="55"  stroke="rgba(0,212,255,0.18)"  stroke-width="0.7"/>
+        <line x1="120" y1="45"  x2="145" y2="80"  stroke="rgba(123,47,255,0.2)"  stroke-width="0.7"/>
+        <line x1="145" y1="80"  x2="185" y2="65"  stroke="rgba(0,212,255,0.28)"  stroke-width="0.7"/>
+        <line x1="145" y1="80"  x2="160" y2="112" stroke="rgba(123,47,255,0.22)" stroke-width="0.7"/>
+        <line x1="90"  y1="72"  x2="120" y2="45"  stroke="rgba(123,47,255,0.16)" stroke-width="0.7"/>
+        <line x1="90"  y1="72"  x2="145" y2="80"  stroke="rgba(0,212,255,0.14)"  stroke-width="0.7"/>
+        <line x1="105" y1="103" x2="145" y2="80"  stroke="rgba(123,47,255,0.18)" stroke-width="0.7"/>
+        <line x1="175" y1="108" x2="160" y2="112" stroke="rgba(123,47,255,0.18)" stroke-width="0.7"/>
+        <line x1="210" y1="55"  x2="185" y2="65"  stroke="rgba(0,212,255,0.14)"  stroke-width="0.7"/>
+        <circle cx="70"  cy="15"  r="2.2" fill="rgba(123,47,255,0.7)"/>
+        <circle cx="120" cy="45"  r="2"   fill="rgba(123,47,255,0.6)"/>
+        <circle cx="165" cy="25"  r="2.2" fill="rgba(0,212,255,0.6)"/>
+        <circle cx="210" cy="55"  r="1.8" fill="rgba(0,212,255,0.5)"/>
+        <circle cx="90"  cy="72"  r="2"   fill="rgba(123,47,255,0.5)"/>
+        <circle cx="145" cy="80"  r="2.8" fill="rgba(0,212,255,0.75)"/>
+        <circle cx="185" cy="65"  r="2"   fill="rgba(0,212,255,0.6)"/>
+        <circle cx="160" cy="112" r="2.2" fill="rgba(123,47,255,0.55)"/>
+        <circle cx="105" cy="103" r="1.8" fill="rgba(123,47,255,0.45)"/>
+        <circle cx="175" cy="108" r="1.5" fill="rgba(0,212,255,0.4)"/>
+      </svg>
+
+      <!-- Corner brackets (violet) -->
+      <div class="corner corner-tl" style="border-color:rgba(123,47,255,0.35)"></div>
+      <div class="corner corner-tr" style="border-color:rgba(123,47,255,0.35)"></div>
+      <div class="corner corner-bl" style="border-color:rgba(123,47,255,0.22)"></div>
+      <div class="corner corner-br" style="border-color:rgba(123,47,255,0.22)"></div>
+
+      <!-- Back content -->
+      <div class="back-content">
+        <!-- Small hex -->
+        <div class="hex-small">
+          <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="40,4 70,21 70,59 40,76 10,59 10,21"
+              stroke="url(#hexGrad2)" stroke-width="1.5" fill="none"/>
+            <circle cx="40" cy="4"  r="2" fill="rgba(0,212,255,0.7)"/>
+            <circle cx="70" cy="21" r="2" fill="rgba(0,212,255,0.6)"/>
+            <circle cx="70" cy="59" r="2" fill="rgba(0,212,255,0.6)"/>
+            <circle cx="40" cy="76" r="2" fill="rgba(0,212,255,0.7)"/>
+            <circle cx="10" cy="59" r="2" fill="rgba(0,212,255,0.6)"/>
+            <circle cx="10" cy="21" r="2" fill="rgba(0,212,255,0.6)"/>
+            <circle cx="40" cy="40" r="4" fill="rgba(123,47,255,0.85)"/>
+            <line x1="40" y1="4"  x2="40" y2="36" stroke="rgba(0,212,255,0.35)" stroke-width="0.9"/>
+            <line x1="40" y1="44" x2="40" y2="76" stroke="rgba(0,212,255,0.35)" stroke-width="0.9"/>
+            <line x1="70" y1="21" x2="44" y2="37" stroke="rgba(0,212,255,0.3)"  stroke-width="0.9"/>
+            <line x1="10" y1="21" x2="36" y2="37" stroke="rgba(0,212,255,0.3)"  stroke-width="0.9"/>
+            <line x1="70" y1="59" x2="44" y2="43" stroke="rgba(0,212,255,0.3)"  stroke-width="0.9"/>
+            <line x1="10" y1="59" x2="36" y2="43" stroke="rgba(0,212,255,0.3)"  stroke-width="0.9"/>
+            <defs>
+              <linearGradient id="hexGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%"   stop-color="#00d4ff"/>
+                <stop offset="100%" stop-color="#7b2fff"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <!-- Vertical separator -->
+        <div class="v-sep"></div>
+
+        <!-- Person & contact -->
+        <div class="person-block">
+          <div class="person-name">DANIEL OLMO</div>
+          <div class="person-role">AI Automation Specialist</div>
+          <div class="contacts">
+            <!-- WhatsApp -->
+            <div class="c-row">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="rgba(0,212,255,0.8)">
+                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+              </svg>
+              +34 667 603 127
+            </div>
+            <!-- Email -->
+            <div class="c-row">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(0,212,255,0.75)" stroke-width="2" stroke-linecap="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <polyline points="22,6 12,13 2,6"/>
+              </svg>
+              hola@velquio.com
+            </div>
+            <!-- Web -->
+            <div class="c-row">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(0,212,255,0.75)" stroke-width="2" stroke-linecap="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="2" y1="12" x2="22" y2="12"/>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
+              www.velquio.com
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /flipper -->
+
+  <div class="ui-hint">Toca la tarjeta para ver el reverso · Velquio 2026</div>
+
+  <div class="btn-row">
+    <button class="btn" onclick="share()">Compartir</button>
+    <button class="btn flip-btn" id="flipBtn" onclick="flip()">Ver reverso</button>
+  </div>
+
+</div><!-- /scene -->
+
+<script>
+  const flipper = document.getElementById('flipper');
+  const flipBtn = document.getElementById('flipBtn');
+  let isFlipped = false;
+  let animating = false;
+  let ready = false;
+
+  // ─────────────────────────────────────────────
+  // REVEAL: JS-controlled so no CSS animation
+  // conflicts with later JS transforms.
+  // ─────────────────────────────────────────────
+  flipper.style.opacity   = '0';
+  flipper.style.transform = 'perspective(1000px) translateY(40px) rotateX(16deg)';
+  flipper.style.filter    = 'blur(14px)';
+
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    flipper.style.transition = [
+      'opacity 1.2s cubic-bezier(0.16,1,0.3,1)',
+      'transform 1.2s cubic-bezier(0.16,1,0.3,1)',
+      'filter 1.2s ease'
+    ].join(', ');
+    flipper.style.opacity   = '1';
+    flipper.style.transform = 'perspective(1000px) translateY(0px) rotateX(0deg)';
+    flipper.style.filter    = 'blur(0px)';
+
+    setTimeout(() => {
+      // Clear transition + filter so tilt feels instant
+      flipper.style.transition = 'transform 0.08s ease-out';
+      flipper.style.filter     = '';
+      ready = true;
+    }, 1300);
+  }));
+
+  // ─────────────────────────────────────────────
+  // HELPERS
+  // ─────────────────────────────────────────────
+  function baseTransform() {
+    return isFlipped
+      ? 'perspective(1000px) rotateY(180deg)'
+      : 'perspective(1000px) rotateX(0deg) rotateY(0deg)';
+  }
+
+  function resetTilt(smooth) {
+    if (!ready) return;
+    flipper.style.transition = smooth
+      ? 'transform 0.65s cubic-bezier(0.16,1,0.3,1)'
+      : 'transform 0.08s ease-out';
+    flipper.style.transform = baseTransform();
+  }
+
+  // ─────────────────────────────────────────────
+  // FLIP
+  // ─────────────────────────────────────────────
+  function flip() {
+    if (!ready || animating) return;
+    animating = true;
+    isFlipped = !isFlipped;
+    flipper.style.transition = 'transform 0.85s cubic-bezier(0.16,1,0.3,1)';
+    flipper.style.transform  = baseTransform();
+    flipBtn.textContent = isFlipped ? 'Ver frontal' : 'Ver reverso';
+    setTimeout(() => {
+      animating = false;
+      flipper.style.transition = 'transform 0.08s ease-out';
+    }, 950);
+  }
+
+  // ─────────────────────────────────────────────
+  // MOUSE — click to flip, move to tilt
+  // ─────────────────────────────────────────────
+  let lastTouchEnd = 0;
+
+  flipper.addEventListener('click', () => {
+    if (Date.now() - lastTouchEnd < 600) return; // skip touch-fired click
+    flip();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!ready || isFlipped || animating) return;
+    const r  = flipper.getBoundingClientRect();
+    const rx = -((e.clientY - r.top  - r.height / 2) / (r.height / 2)) * 5;
+    const ry =  ((e.clientX - r.left - r.width  / 2) / (r.width  / 2)) * 9;
+    flipper.style.transition = 'transform 0.08s ease-out';
+    flipper.style.transform  = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+  });
+
+  document.addEventListener('mouseleave', () => resetTilt(true));
+
+  // ─────────────────────────────────────────────
+  // TOUCH — tap = flip, drag = tilt
+  // ─────────────────────────────────────────────
+  let touchStartX = 0, touchStartY = 0, touchMoved = false;
+
+  flipper.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    touchMoved  = false;
+  }, { passive: true });
+
+  flipper.addEventListener('touchmove', e => {
+    const t  = e.touches[0];
+    if (Math.abs(t.clientX - touchStartX) > 6 ||
+        Math.abs(t.clientY - touchStartY) > 6) touchMoved = true;
+    if (touchMoved && !isFlipped && !animating && ready) {
+      const r  = flipper.getBoundingClientRect();
+      const rx = -((t.clientY - r.top  - r.height / 2) / (r.height / 2)) * 7;
+      const ry =  ((t.clientX - r.left - r.width  / 2) / (r.width  / 2)) * 11;
+      flipper.style.transition = 'transform 0.05s ease';
+      flipper.style.transform  = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+    }
+  }, { passive: true });
+
+  flipper.addEventListener('touchend', () => {
+    lastTouchEnd = Date.now();
+    if (!touchMoved) flip();
+    else resetTilt(true);
+  });
+
+  // ─────────────────────────────────────────────
+  // SHARE
+  // ─────────────────────────────────────────────
+  function share() {
+    if (navigator.share) {
+      navigator.share({
+        title: 'VELQUIO — Daniel Olmo',
+        text:  '¡Aquí tienes mi tarjeta digital!',
+        url:   window.location.href
+      }).catch(() => {});
+    } else {
+      alert('📲 Para compartir por WhatsApp:\n\n1. Haz captura de pantalla de la tarjeta\n2. Envía la imagen por WhatsApp\n\nO comparte directamente el archivo .html');
+    }
+  }
+</script>
+
+</body>
+</html>
